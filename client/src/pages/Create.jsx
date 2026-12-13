@@ -1,23 +1,26 @@
 import { useState } from 'react';
-import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { SPORTS, CATEGORIES, sportOf } from '../../../shared/sports.js';
 import { api } from '../api.js';
-import { useAuth } from '../auth.jsx';
 
 const split = (text, by) => text.split(by).map((x) => x.trim()).filter(Boolean);
 const today = () => new Date().toLocaleDateString('en-CA');
 
 export default function Create() {
-  const { token } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const initial = sportOf(params.get('sport')) || SPORTS[0];
-  const [form, setForm] = useState({ name: '', sport: initial.key, category: 'Boys', format: 'knockout', lowerWins: true, overs: initial.overs || 20, start: today(), times: '10:00, 14:00', grounds: 'Ground A', teams: '' });
+  const [form, setForm] = useState({ name: '', sport: initial.key, category: 'Boys', format: 'knockout', lowerWins: true, overs: initial.overs || 20, start: today(), times: '10:00, 14:00', grounds: 'Ground A', teams: '', info: '' });
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  if (!token) return <Navigate to="/login" replace />;
   const field = (key) => ({ value: form[key], onChange: (e) => setForm({ ...form, [key]: e.target.value }) });
-  const teams = split(form.teams, '\n');
+  // "Team: player1, player2" wali line
+  const lines = split(form.teams, '\n').map((line) => {
+    const [team, ...rest] = line.split(':');
+    return { team: team.trim(), players: split(rest.join(':'), ',') };
+  }).filter((l) => l.team);
+  const teams = lines.map((l) => l.team);
+  const players = lines.map((l) => l.players);
   const sport = sportOf(form.sport);
   const event = sport.kind === 'event';
 
@@ -25,8 +28,8 @@ export default function Create() {
     e.preventDefault();
     setBusy(true);
     try {
-      const t = await api('/tournaments', { method: 'POST', body: { ...form, teams, times: split(form.times, ','), grounds: split(form.grounds, ',') } });
-      navigate(`/t/${t.id}`);
+      const t = await api('/tournaments', { method: 'POST', body: { ...form, teams, players, times: split(form.times, ','), grounds: split(form.grounds, ',') } });
+      navigate(`/admin/t/${t.id}`);
     } catch (err) {
       setError(err.message);
       setBusy(false);
@@ -57,8 +60,11 @@ export default function Create() {
         <label>Start date<input type="date" required {...field('start')} /></label>
         <label>Match times<input required {...field('times')} /></label>
         <label>Grounds or courts<input required {...field('grounds')} /></label>
-        <label className="wide">Teams or players, one per line ({teams.length})
-          <textarea required rows="8" placeholder={'CSE Strikers\nIT United\nMech Warriors'} {...field('teams')} />
+        <label className="wide">Teams or players, one per line ({teams.length}). Players ke naam ":" ke baad comma se
+          <textarea required rows="8" placeholder={'CSE Strikers: Aman, Rohit, Dev\nIT United: Neha, Isha\nMech Warriors'} {...field('teams')} />
+        </label>
+        <label className="wide">Details for players (rules, reporting time, coordinator)
+          <textarea rows="3" maxLength="1000" {...field('info')} />
         </label>
       </div>
       {!event && form.format === 'knockout' && <p className="small">List mein upar wali teams ko bye milta hai.</p>}

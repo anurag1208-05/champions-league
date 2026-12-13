@@ -14,6 +14,11 @@ const isDate = (d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(
 const isTime = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
 const clean = (list, max) => (Array.isArray(list) ? [...new Set(list.map((x) => String(x).trim().slice(0, max)).filter(Boolean))] : []);
 
+// players[i] = team i ke players ke naam
+const cleanPlayers = (list) => (Array.isArray(list) ? list.slice(0, 30).map((x) => String(x).trim().slice(0, 40)).filter(Boolean) : []);
+
+const cleanInfo = (v) => String(v || '').trim().slice(0, 1000);
+
 // Ground slots taken by every other match in the university
 const bookings = (all, skipMatch) => new Set(all.flatMap((t) => t.matches)
   .filter((m) => m.id !== skipMatch).map((m) => L.slotKey(m.date, m.time, m.ground)));
@@ -40,7 +45,8 @@ function newTournament(body = {}, booked) {
     : [{ id: randomUUID().slice(0, 8), round: 1, a: null, b: null }];
   const matches = L.schedule(raw, { start, times, grounds, format, booked }).map((m) => ({ ...m, result: null }));
   return { id: randomUUID().slice(0, 8), name, sport: sport.key, category, format, overs, teams, matches,
-    lowerWins: format === 'event' && Boolean(body.lowerWins), createdAt: Date.now() };
+    lowerWins: format === 'event' && Boolean(body.lowerWins), info: cleanInfo(body.info),
+    players: teams.map((team) => cleanPlayers(body.players?.[body.teams.findIndex((x) => String(x).trim().slice(0, 40) === team)])), createdAt: Date.now() };
 }
 
 function parseResult(t, body = {}) {
@@ -61,7 +67,13 @@ function parseResult(t, body = {}) {
     if (sport.kind !== 'runs') return { score };
     const b = L.balls(s.overs);
     need(b >= (status === 'final' ? 1 : 0) && b <= t.overs * 6, `Overs ${t.overs} tak, jaise 18.4`);
-    return { score, overs: String(s.overs), allOut: Boolean(s.allOut) };
+    const out = { score, overs: String(s.overs), allOut: Boolean(s.allOut) };
+    if (s.wickets !== undefined && s.wickets !== '' && s.wickets !== null) {
+      const wickets = Number(s.wickets);
+      need(Number.isInteger(wickets) && wickets >= 0 && wickets <= 10, 'Wickets 0 se 10 ke beech');
+      Object.assign(out, { wickets, allOut: out.allOut || wickets === 10 });
+    }
+    return out;
   };
   const result = { status, detail, a: side(body.a), b: side(body.b), winner: ['a', 'b'].includes(body.winner) ? body.winner : null };
   if (sport.kind === 'chess') need(result.a.score + result.b.score === 1, 'Chess result galat hai');
@@ -71,9 +83,10 @@ function parseResult(t, body = {}) {
   return result;
 }
 
-export function createApp({ store, password, secret, onChange = () => {} }) {
+export function createApp({ store, password, secret }) {
   const app = express();
-  app.use(express.json({ limit: '50kb' }));
+  app.set('trust proxy', 1); // Vercel / Render ke peeche sahi IP
+  app.use(express.json({ limit: '200kb' }));
 
   const admin = (req, res, next) => {
     try { jwt.verify((req.headers.authorization || '').replace('Bearer ', ''), secret); next(); }
@@ -89,13 +102,25 @@ export function createApp({ store, password, secret, onChange = () => {} }) {
     if (!m) throw fail(404, 'Match nahi mila');
     return m;
   };
-  const saved = async (t, res) => { await store.save(t); onChange(t.id); res.json(L.view(t)); };
+  // Public schedule sab viewers baar baar maangte hain, isliye 3 second cache
+  let cache = null;
+  const saved = async (t, res) => { await store.save(t); cache = null; res.json(L.view(t)); };
 
   app.post('/api/login', rateLimit({ windowMs: 60_000, limit: 10, message: { error: 'Bahut baar try kiya, 1 minute ruko' } }), (req, res) => {
     if (!timingSafeEqual(hash(req.body?.password ?? ''), hash(password))) throw fail(401, 'Password galat hai');
     res.json({ token: jwt.sign({ role: 'admin' }, secret, { expiresIn: '12h' }) });
   });
 
+  app.get('/api/matches', async (req, res) => {
+    if (!cache || Date.now() - cache.at > 3000) cache = { at: Date.now(), data: L.allMatches(await store.list()) };
+    res.json(cache.data);
+  });
+  app.patch('/api/tournaments/:id', admin, async (req, res) => {
+    const t = await load(req);
+    if (req.body?.info !== undefined) t.info = cleanInfo(req.body.info);
+    if (req.body?.players !== undefined) t.players = t.teams.map((_, i) => cleanPlayers(req.body.players[i]));
+    await saved(t, res);
+  });
   app.get('/api/tournaments', async (req, res) => {
     res.json((await store.list()).map((t) => ({
       id: t.id, name: t.name, sport: t.sport, category: t.category, format: t.format, teams: t.teams.length,
@@ -108,7 +133,7 @@ export function createApp({ store, password, secret, onChange = () => {} }) {
   app.post('/api/tournaments', admin, async (req, res) => saved(newTournament(req.body, bookings(await store.list())), res.status(201)));
   app.delete('/api/tournaments/:id', admin, async (req, res) => {
     if (!(await store.remove(req.params.id))) throw fail(404, 'Tournament nahi mila');
-    onChange(req.params.id);
+    cache = null;
     res.status(204).end();
   });
 

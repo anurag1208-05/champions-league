@@ -1,24 +1,25 @@
 import { useCallback, useEffect, useState } from 'react';
-import { io } from 'socket.io-client';
 import { api } from './api.js';
 
-const socket = io();
+const REFRESH_MS = 5000;
 
-// Fetch data and refetch whenever the server says something changed
-export function useLive(path, id) {
+// Fetch data and keep refreshing, so viewers see new scores without reloading
+export function useLive(path) {
   const [state, setState] = useState({ data: null, error: '' });
   const reload = useCallback(
-    () => api(path).then((data) => setState({ data, error: '' }), (e) => setState({ data: null, error: e.message })),
+    () => api(path).then(
+      (data) => setState({ data, error: '' }),
+      // ek refresh fail ho to purana score screen pe rehne do
+      (e) => setState((old) => (old.data && e.message !== 'Tournament nahi mila' ? old : { data: null, error: e.message }))
+    ),
     [path]
   );
   useEffect(() => {
     setState({ data: null, error: '' });
     reload();
-    const onChange = (changed) => { if (!id || changed === id) reload(); };
-    socket.on('changed', onChange);
-    socket.on('connect', reload);
-    return () => { socket.off('changed', onChange); socket.off('connect', reload); };
-  }, [reload, id]);
+    const timer = setInterval(() => { if (!document.hidden) reload(); }, REFRESH_MS);
+    return () => clearInterval(timer);
+  }, [reload]);
   return { ...state, setData: (data) => setState({ data, error: '' }) };
 }
 

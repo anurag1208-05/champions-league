@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { api } from './api.js';
 import { sportOf } from '../../shared/sports.js';
 
-const blank = (r) => ({ score: r?.score ?? '', overs: r?.overs ?? '', allOut: r?.allOut ?? false });
+const blank = (r) => ({ score: r?.score ?? '', overs: r?.overs ?? '', wickets: r?.wickets ?? '', allOut: r?.allOut ?? false });
 
 export default function Match({ t, match: m, admin, onSaved }) {
   const [mode, setMode] = useState(null); // 'score' | 'time'
@@ -42,11 +42,12 @@ export default function Match({ t, match: m, admin, onSaved }) {
         <div key={s} className={`side ${m.winner !== null && m.winner === m[s].team ? 'won' : ''}`}>
           <span className="name">{m[s].name}</span>
           {cricket && m.result && <span className="overs">{m.result[s].overs} ov{m.result[s].allOut && ', all out'}</span>}
-          <span className="digits">{m.result ? show(m.result[s].score) : '–'}</span>
+          <span className="digits">{m.result ? show(m.result[s].score) : '–'}{cricket && m.result?.[s].wickets != null && `/${m.result[s].wickets}`}</span>
         </div>
       ))}
 
       {m.result?.detail && <p className="detail">{m.result.detail}</p>}
+      <Squads a={m.a.name} b={m.b.name} playersA={t.players[m.a.team]} playersB={t.players[m.b.team]} />
 
       {admin && !mode && (
         <div className="actions">
@@ -73,6 +74,7 @@ export default function Match({ t, match: m, admin, onSaved }) {
               <legend>{m[s].name}</legend>
               <label>{sport.unit}<input type="number" min="0" required value={form[s].score} onChange={(e) => setSide(s, 'score', e.target.value)} /></label>
               {cricket && <>
+                <label>Wickets<input type="number" min="0" max="10" required value={form[s].wickets} onChange={(e) => setSide(s, 'wickets', e.target.value)} /></label>
                 <label>Overs<input inputMode="decimal" placeholder="18.4" value={form[s].overs} onChange={(e) => setSide(s, 'overs', e.target.value)} /></label>
                 <label className="check"><input type="checkbox" checked={form[s].allOut} onChange={(e) => setSide(s, 'allOut', e.target.checked)} />All out</label>
               </>}
@@ -115,5 +117,17 @@ export function Reschedule({ form, setForm, onSave, onCancel }) {
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
       </div>
     </form>
+  );
+}
+
+export function Squads({ a, b, playersA, playersB }) {
+  if (!playersA?.length && !playersB?.length) return null;
+  return (
+    <details className="squads" onClick={(e) => e.stopPropagation()}>
+      <summary>Players</summary>
+      {[[a, playersA], [b, playersB]].map(([team, list]) => (
+        <p key={team}><strong>{team}:</strong> {list?.join(', ') || 'Names abhi nahi aaye'}</p>
+      ))}
+    </details>
   );
 }

@@ -1,6 +1,7 @@
 // Pure fixture + scoring logic (no Express, no database)
 import { randomUUID } from 'node:crypto';
 import { sportOf } from '../../shared/sports.js';
+import { roundName } from '../../shared/format.js';
 const id = () => randomUUID().slice(0, 8);
 
 // Round robin (circle method). null = bye
@@ -137,7 +138,7 @@ export function ranking(t) {
 
 // What the frontend receives
 export function view(t) {
-  const base = { id: t.id, name: t.name, sport: t.sport, category: t.category, format: t.format, overs: t.overs, teams: t.teams };
+  const base = { id: t.id, name: t.name, sport: t.sport, category: t.category, format: t.format, overs: t.overs, teams: t.teams, info: t.info || '', players: t.teams.map((_, i) => t.players?.[i] || []) };
   if (t.format === 'event') {
     const [m] = t.matches;
     const table = ranking(t);
@@ -152,11 +153,27 @@ export function view(t) {
       return { team, name: team === null ? `Winner of match ${number.get(from)}` : t.teams[team] };
     };
     const a = side('a'), b = side('b');
-    return { id: m.id, number: number.get(m.id), round: m.round, date: m.date, time: m.time, ground: m.ground,
+    return { id: m.id, number: number.get(m.id), round: m.round, fromA: m.fromA || null, fromB: m.fromB || null, date: m.date, time: m.time, ground: m.ground,
       a, b, ready: a.team !== null && b.team !== null, result: m.result || null, winner: winnerOf(t, m) };
   });
   const final = t.format === 'knockout' ? matches.reduce((x, y) => (y.round > x.round ? y : x)) : null;
   return { ...base, matches,
     table: t.format === 'league' ? pointsTable(t) : null,
     champion: final && final.winner !== null ? t.teams[final.winner] : null };
+}
+
+// Saare games ke matches ek list mein (public schedule ke liye)
+export function allMatches(tournaments) {
+  return tournaments.flatMap((t) => {
+    const v = view(t);
+    const last = Math.max(...v.matches.map((m) => m.round));
+    return v.matches.map((m) => ({
+      id: m.id, tournamentId: t.id, tournament: t.name, sport: t.sport, category: t.category, format: t.format,
+      stage: t.format === 'event' ? 'Event' : roundName(t.format, m.round, last),
+      playersA: m.a?.team != null ? v.players[m.a.team] : [], playersB: m.b?.team != null ? v.players[m.b.team] : [], date: m.date, time: m.time, ground: m.ground,
+      a: m.a?.name ?? null, b: m.b?.name ?? null, participants: t.format === 'event' ? t.teams : null,
+      champion: t.format === 'event' ? v.champion : null, result: m.result || null, winner: m.winner ?? null,
+      winnerName: m.winner != null ? t.teams[m.winner] : null,
+    }));
+  }).sort((x, y) => (x.date + x.time).localeCompare(y.date + y.time));
 }

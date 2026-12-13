@@ -82,6 +82,18 @@ test('API: auth, create, score, table, knockout winner, reschedule', async (t) =
   assert.equal(res.body.champion, 'B');
   assert.deepEqual(res.body.table.map((r) => r.rank), [1, 2, null]);
 
+  const feed = (await call('GET', '/matches')).body;
+  assert.ok(feed.some((m) => m.stage === 'Final' && m.tournamentId === ko.id));
+  assert.equal((await call('PATCH', `/tournaments/${ko.id}`, { info: 'Report 30 min pehle' })).body.info, 'Report 30 min pehle');
+
+  const withPlayers = await make({ name: 'P', teams: ['X', 'Y'], players: [['Aman', 'Dev'], ['Ravi']] });
+  assert.deepEqual(withPlayers.players, [['Aman', 'Dev'], ['Ravi']]);
+  const wk = `/tournaments/${withPlayers.id}/matches/${withPlayers.matches[0].id}/score`;
+  const sc = (w) => ({ a: { score: 90, overs: '20', wickets: w }, b: { score: 80, overs: '20', wickets: 4 } });
+  assert.equal((await call('PUT', wk, sc(11))).status, 400);
+  assert.equal((await call('PUT', wk, sc(10))).body.matches[0].result.a.allOut, true);
+  assert.deepEqual((await call('PATCH', `/tournaments/${withPlayers.id}`, { players: [['Neha'], []] })).body.players, [['Neha'], []]);
+
   assert.equal((await call('DELETE', `/tournaments/${ko.id}`)).status, 204);
   assert.equal((await call('GET', `/tournaments/${ko.id}`)).status, 404);
 });

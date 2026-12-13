@@ -4,7 +4,7 @@ The Champions League 5.0 (Medicaps University) ke 18 games ke fixtures banao, li
 
 Scoring rules `shared/sports.js` mein hain. Apne sports committee ke rules se match kar lena.
 
-**Stack:** React (Vite), Node + Express, MongoDB (Mongoose), Socket.IO, JWT
+**Stack:** React (Vite), Node + Express, MongoDB (Mongoose), JWT, Vercel
 
 ## Chalane ke steps
 
@@ -19,7 +19,12 @@ npm run dev                           # http://localhost:5173
 `MONGODB_URI` khali rakhoge to data `server/data/db.json` mein save hoga. MongoDB use karne ke liye apna local ya Atlas URI daalo.
 
 Production: `npm run build` phir `npm start` (ek hi server, port 4000).
-Server lagatar chalne wala host chahiye (jaise Render ya Railway), aur wahan `MONGODB_URI` zaroor set karo.
+### Vercel pe deploy
+1. MongoDB Atlas pe free cluster banao, connection string lo
+2. GitHub pe push karo, Vercel mein repo import karo (Root Directory: project root)
+3. Environment variables: `MONGODB_URI`, `ADMIN_PASSWORD`, `JWT_SECRET`
+
+Viewers ko score har 5 second mein refresh hota hai.
 
 Tests: `npm test`
 

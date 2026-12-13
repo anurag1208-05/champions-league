@@ -100,3 +100,28 @@ th:nth-child(2), td:nth-child(2) { text-align: left; }
 .list-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
 .detail { font-size: .85rem; color: #c5cbf0; margin: 6px 0 0; }
 .marks { display: grid; grid-template-columns: 1fr 100px; gap: 6px 10px; align-items: center; }
+a.match { display: block; text-decoration: none; }
+.filters { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); margin-top: 18px; }
+.info { white-space: pre-wrap; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; }
+.btn.active { border-color: var(--amber); }
+.match .digits { white-space: nowrap; }
+.squads { font-size: .85rem; margin-top: 6px; cursor: pointer; }
+.squads p { margin: 4px 0; white-space: normal; }
+.day-table th, .day-table td { text-align: left; vertical-align: top; }
+.card ol { padding-left: 20px; }
+.print-only { display: none; }
+
+@page { size: A4 landscape; margin: 10mm; }
+@media print {
+  :root { background: #fff; }
+  .top, .no-print { display: none !important; }
+  .print-only { display: block; }
+  main { max-width: none; padding: 0; }
+  h1 { font-size: 22pt; }
+  .print-only table { white-space: normal; font-size: 9pt; }
+  .print-only th { background: #fff; color: #000; }
+  .print-only th, .print-only td { border: 1px solid #888; padding: 4px 6px; text-align: left; }
+  tr, .tie { break-inside: avoid; }
+  .scroll { overflow: visible; }
+  .bracket { zoom: .7; }
+}

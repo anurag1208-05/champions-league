@@ -5,8 +5,8 @@ import mongoose from 'mongoose';
 
 export async function mongoStore(uri) {
   await mongoose.connect(uri);
-  const Tournament = mongoose.model('Tournament', new mongoose.Schema({
-    _id: String, name: String, sport: String, category: String, lowerWins: Boolean, format: String, overs: Number,
+  const Tournament = mongoose.models.Tournament || mongoose.model('Tournament', new mongoose.Schema({
+    _id: String, name: String, sport: String, category: String, lowerWins: Boolean, info: String, players: [mongoose.Schema.Types.Mixed], format: String, overs: Number,
     teams: [String], matches: [mongoose.Schema.Types.Mixed], createdAt: Number,
   }, { versionKey: false, minimize: false }));
   const plain = (d) => d && { ...d, id: d._id };
