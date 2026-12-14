@@ -125,3 +125,15 @@ a.match { display: block; text-decoration: none; }
   .scroll { overflow: visible; }
   .bracket { zoom: .7; }
 }
+
+.cert { display: grid; grid-template-columns: minmax(0, 360px) minmax(0, 1fr); gap: 16px; align-items: start; margin-top: 14px; }
+.cert-controls, .cert-main { display: grid; gap: 14px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.cert .card { display: grid; gap: 10px; border-top-width: 1px; grid-template-columns: minmax(0, 1fr); }
+.cert .chips { margin: 0; }
+.cert canvas { display: block; width: 100%; height: auto; touch-action: none; cursor: grab; border: 1px solid var(--line); }
+.cert input[type='color'] { padding: 2px; height: 38px; }
+.cert input[type='range'] { padding: 0; }
+.cert-list { font: 13px/1.6 ui-monospace, monospace; white-space: pre; }
+.cert-template { display: grid; gap: 6px; justify-items: start; grid-template-columns: minmax(0, 1fr); }
+@media (max-width: 820px) { .cert { grid-template-columns: minmax(0, 1fr); } .cert-main { order: -1; } }
+@media print { .cert { display: none; } }

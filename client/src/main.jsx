@@ -1,4 +1,5 @@
 import { createRoot } from 'react-dom/client';
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route, Link, NavLink, Navigate, useLocation } from 'react-router-dom';
 import '@fontsource/zilla-slab/600';
 import '@fontsource/zilla-slab/700';
@@ -11,6 +12,9 @@ import Tournament from './pages/Tournament.jsx';
 import Create from './pages/Create.jsx';
 import Login from './pages/Login.jsx';
 
+// Certificate wala code sirf organizer ke kholne pe load hota hai
+const Certificates = lazy(() => import('./pages/Certificates.jsx'));
+
 function Header() {
   const { token, logout } = useAuth();
   const admin = useLocation().pathname.startsWith('/admin');
@@ -21,7 +25,7 @@ function Header() {
         {admin ? (
           <>
             <NavLink to="/" className="btn ghost">Public site</NavLink>
-            {token && <><NavLink to="/admin" end className="btn ghost">Organizer panel</NavLink><button className="btn ghost" onClick={logout}>Log out</button></>}
+            {token && <><NavLink to="/admin" end className="btn ghost">Organizer panel</NavLink><NavLink to="/admin/certificates" className="btn amber">Certificates</NavLink><button className="btn ghost" onClick={logout}>Log out</button></>}
           </>
         ) : (
           <>
@@ -51,6 +55,7 @@ createRoot(document.getElementById('root')).render(
           <Route path="/t/:id" element={<Tournament />} />
           <Route path="/admin" element={<Admin><Games admin /></Admin>} />
           <Route path="/admin/new" element={<Admin><Create /></Admin>} />
+          <Route path="/admin/certificates" element={<Admin><Suspense fallback={<p className="empty">Load ho raha hai…</p>}><Certificates /></Suspense></Admin>} />
           <Route path="/admin/t/:id" element={<Admin><Tournament admin /></Admin>} />
           <Route path="/login" element={<Navigate to="/admin" replace />} />
           <Route path="*" element={<p className="empty">Yeh page nahi mila. <Link to="/">Home pe jao</Link></p>} />
